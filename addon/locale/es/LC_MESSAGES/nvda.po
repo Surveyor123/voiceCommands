@@ -1324,3 +1324,6 @@ msgstr ""
 #~ msgstr ""
 #~ "\n"
 #~ "Versión inicial\n"
+
+msgid "You have unsaved changes. Discard them?"
+msgstr "Hay cambios sin guardar. ¿Quieres descartarlos?"

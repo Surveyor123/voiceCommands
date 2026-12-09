@@ -1371,3 +1371,6 @@ msgstr ""
 #~ "odak konuşması tarafından ezilmiyor.\n"
 #~ "- İfade düzenleyicisinden içe aktarılabilen, 2-3 kelimelik kısa "
 #~ "ifadelerden oluşan Türkçe bir set eklendi.\n"
+
+msgid "You have unsaved changes. Discard them?"
+msgstr "Kaydedilmemiş değişiklikler var. Bunları silmek istiyor musunuz?"

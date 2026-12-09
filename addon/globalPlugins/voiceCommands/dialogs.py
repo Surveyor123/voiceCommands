@@ -44,10 +44,23 @@ class _BaseDialog(wx.Dialog):
 		self.CentreOnScreen()
 
 	def _onClose(self, evt):
+		if evt.CanVeto() and not self._confirmClose():
+			evt.Veto()
+			return
 		if _BaseDialog._open.get(type(self)) is self:
 			del _BaseDialog._open[type(self)]
 		gui.mainFrame.postPopup()
 		self.Destroy()
+
+	def _confirmClose(self):
+		"""Whether a dialog with pending edits may be closed."""
+		return True
+
+	def _confirmDiscard(self):
+		# Translators: Asked when a dialog with unsaved changes is closed. Choosing No returns to the dialog.
+		message = _("You have unsaved changes. Discard them?")
+		# Default to No so a mistaken Enter press keeps the user's work.
+		return wx.MessageBox(message, self.GetTitle(), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING, self) == wx.YES
 
 	def _buttons(self, ok_label, ok_handler):
 		sizer = wx.StdDialogButtonSizer()
@@ -103,6 +116,7 @@ class PhraseEditorDialog(_BaseDialog):
 		self.data = copy.deepcopy(storage.load_aliases())
 		storage.resolve_pending(self.data, self.commands)
 		self.visible = []
+		self._dirty = False
 
 		main = wx.BoxSizer(wx.VERTICAL)
 		# Translators: Label of the edit field used to filter the list of commands.
@@ -178,6 +192,9 @@ class PhraseEditorDialog(_BaseDialog):
 	def _entry(self, command_id):
 		return self.data.setdefault(command_id, {"aliases": [], "keep_original": True})
 
+	def _confirmClose(self):
+		return not self._dirty or self._confirmDiscard()
+
 	def _currentId(self):
 		index = self.commandList.GetSelection()
 		if index < 0 or index >= len(self.visible):
@@ -237,6 +254,7 @@ class PhraseEditorDialog(_BaseDialog):
 		command_id = self._currentId()
 		if command_id:
 			self._entry(command_id)["keep_original"] = self.keepOriginal.GetValue()
+			self._dirty = True
 
 	def _onAdd(self, evt):
 		command_id = self._currentId()
@@ -258,6 +276,7 @@ class PhraseEditorDialog(_BaseDialog):
 				del phrases[i]
 		else:
 			phrases.append(stored)
+		self._dirty = True
 		self.newPhrase.SetValue("")
 		self.pressCount.SetSelection(0)
 		self.phraseList.Set(self._shown(phrases))
@@ -271,6 +290,7 @@ class PhraseEditorDialog(_BaseDialog):
 			return None
 		phrases = self._entry(command_id)["aliases"]
 		text = phrases.pop(index)
+		self._dirty = True
 		self.phraseList.Set(self._shown(phrases))
 		if phrases:
 			self.phraseList.SetSelection(min(index, len(phrases) - 1))
@@ -306,6 +326,8 @@ class PhraseEditorDialog(_BaseDialog):
 			announce.say(_("This is not a valid phrase file"), announce.AFTER_FOCUS_CHANGE)
 			return
 		changes = storage.merge_aliases(self.data, imported)
+		if changes:
+			self._dirty = True
 		storage.resolve_pending(self.data, self.commands)
 		self._refreshCommands()
 		if not changes:
@@ -349,6 +371,7 @@ class PhraseEditorDialog(_BaseDialog):
 			# Translators: Spoken when the phrases could not be saved.
 			announce.say(_("Could not save"))
 			raise
+		self._dirty = False
 		self.Close()
 		self.on_done()
 
@@ -563,6 +586,7 @@ class UserCommandsDialog(_BaseDialog):
 		self.on_done = on_done
 		self.entries = [
 			{"id": c.id, "name": c.description, "kind": c.kind, "target": c.target} for c in userCommands.load()]
+		self._dirty = False
 		main = wx.BoxSizer(wx.VERTICAL)
 		# Translators: Label of the list of the user's own commands.
 		main.Add(wx.StaticText(self, label=_("Your commands:")), 0, wx.ALL, 6)
@@ -588,6 +612,9 @@ class UserCommandsDialog(_BaseDialog):
 		self._refresh()
 		self.list.SetFocus()
 
+	def _confirmClose(self):
+		return not self._dirty or self._confirmDiscard()
+
 	def _label(self, entry):
 		if entry["kind"] == userCommands.KIND_KEYS:
 			# Translators: Entry in the list of the user's commands that press keys. {name} is what the user says, {keys} the key combination.
@@ -612,6 +639,7 @@ class UserCommandsDialog(_BaseDialog):
 					index = len(self.entries) - 1
 				else:
 					self.entries[index] = dlg.result
+				self._dirty = True
 				self._refresh(index)
 
 	def _onAdd(self, evt):
@@ -626,6 +654,7 @@ class UserCommandsDialog(_BaseDialog):
 		index = self.list.GetSelection()
 		if index >= 0:
 			del self.entries[index]
+			self._dirty = True
 			self._refresh(index)
 			# Translators: Spoken after one of the user's own commands has been deleted.
 			announce.say(_("Deleted"))
@@ -637,5 +666,6 @@ class UserCommandsDialog(_BaseDialog):
 			# Translators: Spoken when the phrases could not be saved.
 			announce.say(_("Could not save"))
 			raise
+		self._dirty = False
 		self.Close()
 		self.on_done()
